@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>NMI sandbox tokenize</title>
+<style>
+  body { font-family: ui-monospace, monospace; max-width: 640px; margin: 40px auto; padding: 0 16px; }
+  fieldset { border: 1px solid #ccc; padding: 16px; margin-bottom: 16px; }
+  label { display: block; margin-bottom: 8px; }
+  .field { height: 36px; border: 1px solid #999; border-radius: 4px; padding: 0 8px; }
+  button { padding: 10px 20px; font-weight: bold; cursor: pointer; }
+  pre { background: #f4f4f4; padding: 12px; border-radius: 4px; word-break: break-all; white-space: pre-wrap; }
+  .ok { color: green; }
+  .err { color: red; }
+</style>
+</head>
+<body>
+<h1>NMI tokenize (sandbox)</h1>
+<p>Enter your Collect.js Tokenization Key (Source = "Tokenization" in NMI's Public Security Keys page). Then fill the card form — token appears below.</p>
+
+<fieldset>
+  <label>Public Tokenization Key
+    <input id="pk" class="field" style="width:100%" placeholder="e.g. 264d78-CRw5t7-842n72-u6ynq9" />
+  </label>
+  <button id="loadBtn">Load Collect.js</button>
+  <p id="loadStatus"></p>
+</fieldset>
+
+<fieldset id="cardFs" style="display:none">
+  <label>Card number<div id="ccnumber" class="field"></div></label>
+  <label>Expiry (MM / YY)<div id="ccexp" class="field"></div></label>
+  <label>CVV<div id="cvv" class="field"></div></label>
+  <button id="payBtn">Tokenize</button>
+</fieldset>
+
+<h3>Result</h3>
+<pre id="out">(waiting)</pre>
+
+<script>
+function log(msg, cls) {
+  const out = document.getElementById('out');
+  out.textContent = msg;
+  out.className = cls || '';
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById('loadStatus');
+  el.textContent = msg;
+  el.className = cls || '';
+}
+
+document.getElementById('loadBtn').onclick = function () {
+  const pk = document.getElementById('pk').value.trim();
+  if (!pk) {
+    setStatus('Public key is required', 'err');
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = 'https://secure.nmi.com/token/Collect.js';
+  s.setAttribute('data-tokenization-key', pk);
+  s.onload = function () {
+    setStatus('Loaded.', 'ok');
+    CollectJS.configure({
+      variant: 'inline',
+      styleSniffer: 'true',
+      callback: function (resp) {
+        log(JSON.stringify(resp, null, 2), 'ok');
+        if (resp && resp.token) {
+          console.log('PAYMENT_TOKEN:', resp.token);
+        }
+      },
+      fields: {
+        ccnumber: { selector: '#ccnumber', placeholder: '4111 1111 1111 1111' },
+        ccexp:    { selector: '#ccexp',    placeholder: '10 / 29' },
+        cvv:      { selector: '#cvv',      placeholder: '123' }
+      }
+    });
+    document.getElementById('cardFs').style.display = 'block';
+  };
+  s.onerror = function () {
+    setStatus('Failed to load Collect.js', 'err');
+  };
+  document.head.appendChild(s);
+};
+
+document.getElementById('payBtn').onclick = function () {
+  log('Tokenizing…');
+  CollectJS.startPaymentRequest();
+};
+</script>
+</body>
+</html>
